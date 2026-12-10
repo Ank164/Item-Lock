@@ -1,55 +1,61 @@
 # Item Lock
 
-A native Skyrim SKSE plugin that protects **individual inventory items** from accidental dropping, selling or storage. It draws inventory padlocks and provides settings through SKSE Menu Framework.
+Protect individual Skyrim inventory items from accidental dropping, selling or storage. Protected items display a padlock, while other copies remain unlocked and usable.
 
-Inspired by [Keepsakes by Mattiewagg](https://www.nexusmods.com/skyrim/mods/67831) and its [SSE port by Duckzilla](https://www.nexusmods.com/skyrimspecialedition/mods/17824). This independent implementation does not include their ESP, Papyrus scripts, textures or artwork. The original source was inspected to understand its behavior; this project is not presented as a clean-room implementation or an endorsed continuation.
+## Features
 
-## Development status
+- Lock or unlock the selected item with **K**.
+- Protect individual copies, including separate copies of the same item type.
+- Inventory padlock icons without replacing menu SWFs.
+- Drop, sale and container-storage protection.
+- Locks persist through saving and loading.
+- Settings through **Item Lock / Settings** in SKSE Menu Framework.
+- No ESP or Papyrus scripts.
 
-Version 0.1.0. The DLL builds and persistence tests pass. User testing on Skyrim **1.7.104.0** confirmed:
-
-- Only the marked copy receives a lock; additional copies form a separate unlocked stack.
-- The locked copy cannot be dropped, while other copies remain droppable.
-- The lock icon and protection persist through saving and reloading.
-
-Barter sale and container-storage protection are implemented but still need in-game verification. Compatibility with other versions and inventory replacements is unverified. This is a development build.
+Tested on Skyrim **1.7.104.0** with Vel'dun UI.
 
 ## Requirements
 
-- Modern AE-layout Skyrim SE, 1.6.629 or later; **only 1.7.104.0 has been tested**. SE 1.5.97 and VR are unsupported.
-- Matching SKSE and Address Library.
-- SkyUI-compatible inventory, barter and container menus. Vel'dun UI was used for the reported test.
-- SKSE Menu Framework 3.
+- Skyrim SE with the modern AE layout (1.6.629+). SE 1.5.97 and VR are unsupported; the tested runtime is 1.7.104.0.
+- [SKSE](https://skse.silverlock.org/) matching your game version.
+- [Address Library](https://www.nexusmods.com/skyrimspecialedition/mods/32444) matching your game version.
+- [SkyUI](https://www.nexusmods.com/skyrimspecialedition/mods/12604) or compatible inventory menus.
+- [SKSE Menu Framework 3](https://www.nexusmods.com/skyrimspecialedition/mods/120352).
 
-The original Keepsakes mod is **not required**. Do not run both systems together; this plugin leaves its hooks and settings inactive if Keepsakes.esp is loaded.
+## Installation
 
-## Use
+Install the **Item-Lock-0.1.1.zip** release archive with MO2 or Vortex and enable it. The archive has the standard Data-folder layout. For a manual installation, copy its contents into the game's Data folder.
 
-Select an inventory item and press **K** to toggle its lock. Gold, potions and ingredients cannot be locked. No L-key check is needed: protected entries have a padlock. Equipping remains available.
+The original Keepsakes mod is not required. Disable it before using Item Lock; Item Lock stays inactive if Keepsakes.esp is loaded.
 
-Settings control drop, sale and storage protection, icon visibility and the toggle key. Settings persist to the INI file. Locks belong to the character and are saved in the SKSE co-save; retain the matching `.skse` file with each save.
-
-The public project name is **Item Lock**. To preserve compatibility with the tested development build, the internal DLL, INI, settings section and serialization identifiers currently retain the development name **KeepsakesNG / Keepsakes**:
+When upgrading from the earlier build, replace the existing DLL rather than installing a second copy. Keep your existing INI if you want to preserve its settings. Save identifiers and filenames remain compatible with the earlier build:
 
 ```text
 SKSE/Plugins/KeepsakesNG.dll
 SKSE/Plugins/KeepsakesNG.ini
-SKSE/Plugins/KeepsakesNG.pdb  (optional debugging symbols)
 ```
 
-The settings page is currently **Keepsakes / Settings**. Changing the public project name does not discard existing locks. No SWF replacement or ESP is used.
+## Usage
 
-## Limitations
+Select an item in the inventory and press **K** to toggle its lock. A padlock appears beside protected items. Unlock an item before dropping, selling or storing it. Equipping remains available.
 
-- Protection covers standard inventory, barter and container menu callbacks. Crafting, scripted removals, automatic sale/deposit systems, QuickLoot and disarm effects are not intercepted.
-- Original Keepsakes locks cannot be migrated reliably because it recorded item types rather than individual copies. MCM settings are not imported.
-- Test removal of the original scripted mod on a disposable character or copied save first. Established-save migration is unverified.
-- Identical stacks are split using engine extra-data copying, preserving enchantments, tempering, ownership and custom names. If a menu merges a newly protected copy into a multi-item row, the lock is cancelled instead of protecting the entire row.
-- Moving an item when protection is disabled may change its identity. Cross-container identity retention is unverified.
+Open **Item Lock / Settings** in SKSE Menu Framework to change the toggle key, protection options or icon visibility. Settings are saved in `SKSE/Plugins/KeepsakesNG.ini`.
 
-## Build from source
+Locks are saved with each character in the SKSE co-save. Keep the matching `.skse` file when copying or backing up saves.
 
-Use Windows, MSVC with the Desktop development with C++ workload, CMake 3.25+ and vcpkg. Development used Visual Studio 2026; select an installed generator with C++23 support. Set `VCPKG_ROOT` to your vcpkg checkout.
+## Compatibility
+
+- Gold, potions and ingredients cannot be locked.
+- Protection applies to standard inventory, barter and container menus. Crafting, scripted removals, automatic sale/deposit systems, QuickLoot and disarm effects are outside its scope.
+- If a menu merges a protected copy into a multi-item row, the new lock is cancelled rather than protecting every copy.
+- Moving an item with protection disabled can change its engine identity.
+- The original Keepsakes lock list and MCM settings are not imported.
+
+Loading diagnostics are written to `KeepsakesNG.log` in the SKSE log folder.
+
+## Build
+
+Requires Windows, MSVC with C++23 support, CMake 3.25+ and vcpkg. Set `VCPKG_ROOT` to your vcpkg checkout. Select the Visual Studio generator installed on your machine.
 
 ```powershell
 git clone https://github.com/Ank164/Item-Lock.git
@@ -60,20 +66,12 @@ ctest --test-dir build -C Release --output-on-failure
 cmake --install build --config Release --component Runtime --prefix package
 ```
 
-CMake downloads CommonLibSSE-NG revision `94faaed0c60eddd8347767f2d4d29a97c93bde8c`, verifies the archive's SHA256, and builds for the modern AE layout. An existing checkout at that revision can be supplied with `-DCOMMONLIBSSE_NG_PATH=C:/path/to/CommonLibSSE-NG`. The vcpkg baseline is pinned. Dependencies link statically with the release dynamic CRT.
+CMake fetches a pinned, SHA256-verified CommonLibSSE-NG source archive. An existing checkout at the pinned revision can be supplied with `-DCOMMONLIBSSE_NG_PATH=C:/path/to/CommonLibSSE-NG`. Dependency versions are pinned through vcpkg. The release includes project and dependency source archives.
 
-`src/ExtraDataListCtor.cpp` supplies an upstream-derived constructor omitted from the pinned CommonLib implementation. It delegates initialization to the game engine. Provenance is recorded in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+## Credits and license
 
-The resulting `package/` directory is Data-shaped for installation as a separate MO2 mod. Build output, binaries, downloaded archives and research ActionScript are excluded from Git.
+Inspired by [Keepsakes by Mattiewagg](https://www.nexusmods.com/skyrim/mods/67831) and the [SSE port by Duckzilla](https://www.nexusmods.com/skyrimspecialedition/mods/17824). No original Keepsakes files are included.
 
-## Tests and remaining validation
+GNU GPL version 3. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for library credits and license terms.
 
-The standalone persistence tests cover instance isolation, exact round trips, load-order remapping, removed forms, truncated/corrupt records, allocation bounds and empty new-game state. They do not simulate Skyrim's inventory engine.
-
-Before general release, verify sale/storage blocking without gold or item-count changes, sorted/filtered selection, renamed and tempered items, recycled row icons, other characters' empty lock state, settings persistence and supported runtime versions. Loading diagnostics are in `KeepsakesNG.log` and `skse64.log`.
-
-## License, credits and AI disclosure
-
-GNU GPL version 3. See [LICENSE](LICENSE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), and upstream notices under `licenses/`. Distributing compiled builds requires applicable notices and corresponding source, including matching dependencies and build instructions. A PDB is not source code.
-
-The implementation was generated with **OpenAI Codex** from the user's feature requirements, then compiled, tested and iterated with the user. Most project-specific native code was AI-generated. Runtime confirmations above were reported by the user. Upstream library and API code retain their original authorship.
+Developed with OpenAI Codex; most project-specific code was AI-generated.

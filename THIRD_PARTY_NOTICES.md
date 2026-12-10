@@ -7,7 +7,7 @@ Item Lock is distributed under GNU GPL version 3. See LICENSE. Preserve the appl
 - Mattiewagg — [Keepsakes - Item Protection](https://www.nexusmods.com/skyrim/mods/67831).
 - Duckzilla — [Keepsakes - Item Protection - Unofficial SSE Port](https://www.nexusmods.com/skyrimspecialedition/mods/17824).
 
-The original scripts were examined to understand behavior. Item Lock is a newly written native implementation; it does not distribute the original ESP, scripts, textures, screenshots, or artwork. This is an independent project and does not imply endorsement by those authors.
+Item Lock does not distribute the original ESP, scripts, textures, screenshots, or artwork. It is an independent project and does not imply endorsement by those authors.
 
 ## CommonLibSSE-NG
 

@@ -1,0 +1,10 @@
+Item Lock — source code
+
+Repository: https://github.com/Ank164/Item-Lock
+Release: https://github.com/Ank164/Item-Lock/releases/tag/v0.1.1
+
+The release provides Item-Lock-0.1.1-source.zip (project source and build
+instructions) and Item-Lock-0.1.1-dependency-source.zip (matching dependency
+source archives, including CommonLibSSE-NG and the pinned vcpkg ports).
+
+License: GNU GPL version 3. See LICENSE and THIRD_PARTY_NOTICES.md.

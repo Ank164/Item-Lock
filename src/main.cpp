@@ -122,7 +122,7 @@ void RefreshMenus(std::optional<Key> newlyLocked = {}) {
             if (contains && item->data.GetCount() > 1) {
                 { std::scoped_lock guard(stateMutex); locks.erase(*newlyLocked); }
                 SKSE::log::error("Menu merged locked instance {:08X}:{:04X} with other copies; lock cancelled", newlyLocked->base, newlyLocked->unique);
-                Notify("Keepsakes: this menu merged the copies; lock cancelled.");
+                Notify("Item Lock: this menu merged the copies; lock cancelled.");
                 break;
             }
         }
@@ -135,7 +135,7 @@ void Toggle(Selection selection) {
     if (!player || !base) return;
     // Match the original's exclusions. Consuming a protected stack needs separate semantics.
     if (base->Is(RE::FormType::AlchemyItem, RE::FormType::Ingredient) || base->GetFormID() == 0xF) {
-        Notify("Keepsakes: gold and consumables cannot be locked."); return;
+        Notify("Item Lock: gold and consumables cannot be locked."); return;
     }
     auto* changes = player->GetInventoryChanges();
     if (!changes) return;
@@ -149,12 +149,12 @@ void Toggle(Selection selection) {
             (!selection.key && reinterpret_cast<std::uintptr_t>(x) == selection.extraAddress)) { extra = x; break; }
     }
     if ((selection.key || selection.extraAddress) && !extra) {
-        Notify("Keepsakes: selection changed; select the item again."); return;
+        Notify("Item Lock: selection changed; select the item again."); return;
     }
     if (IsLocked(base, extra)) {
         auto key = GetKey(base, extra);
         { std::scoped_lock guard(stateMutex); locks.erase(*key); }
-        Notify("Keepsakes: item unlocked."); RefreshMenus(); return;
+        Notify("Item Lock: item unlocked."); RefreshMenus(); return;
     }
     if (player->GetItemCount(base) <= 0) return;
     // Split ONE instance out of a stack, preserving its enchantment, tempering,
@@ -165,7 +165,7 @@ void Toggle(Selection selection) {
         source.AddExtraList(extra);
         copy.DeepCopy(source);
         auto* cloned = copy.extraLists ? copy.extraLists->front() : nullptr;
-        if (!cloned || cloned == extra) { Notify("Keepsakes: unable to split this stack."); return; }
+        if (!cloned || cloned == extra) { Notify("Item Lock: unable to split this stack."); return; }
         cloned->SetCount(1);
         cloned->RemoveByType(RE::ExtraDataType::kUniqueID);
         cloned->RemoveByType(RE::ExtraDataType::kWorn);
@@ -181,7 +181,7 @@ void Toggle(Selection selection) {
     if (!GetKey(base, extra)) {
         std::uint16_t unique = changes->GetNextUniqueID();
         if (!unique) unique = changes->GetNextUniqueID();
-        if (!unique) { Notify("Keepsakes: unable to allocate item identity."); return; }
+        if (!unique) { Notify("Item Lock: unable to allocate item identity."); return; }
         extra->Add(new RE::ExtraUniqueID(player->GetFormID(), unique));
     }
     auto key = GetKey(base, extra);
@@ -190,7 +190,7 @@ void Toggle(Selection selection) {
     SKSE::log::info("Locked instance {:08X}:{:08X}:{:04X}, extra count {}", key->base, key->owner, key->unique, extra->GetCount());
     changes->changed = true;
     player->AddChange(RE::TESObjectREFR::ChangeFlags::kInventory);
-    Notify("Keepsakes: one item locked.");
+    Notify("Item Lock: one item locked.");
     RefreshMenus(key);
 }
 
@@ -232,7 +232,7 @@ struct DelegateHook {
         if (action && ctx.list) {
             auto* item = SelectedItem(ctx.list);
             if (item && IsLocked(item->data.objDesc)) {
-                Notify("Keepsakes: unlock this item first."); return;
+                Notify("Item Lock: unlock this item first."); return;
             }
         }
         original(self, movie, method, args, count);
@@ -351,7 +351,7 @@ void Load(SKSE::SerializationInterface* ser) {
     { std::scoped_lock guard(stateMutex); locks = std::move(loaded); }
 }
 void __stdcall RenderSettings() {
-    ImGuiMCP::Text("Keepsakes - individual item protection");
+    ImGuiMCP::Text("Item Lock - individual item protection");
     ImGuiMCP::Text("Select an item in inventory and press the toggle key. L is not used.");
     bool changed = false;
     auto checkbox = [&](const char* label, std::atomic<bool>& setting) {
@@ -376,7 +376,7 @@ void Message(SKSE::MessagingInterface::Message* message) {
     if (!message) return;
     if (message->type == SKSE::MessagingInterface::kDataLoaded) {
         if (RE::TESDataHandler::GetSingleton()->LookupLoadedModByName("Keepsakes.esp")) {
-            SKSE::log::error("Original Keepsakes.esp is active. Rewrite stays inactive to avoid two protection systems. Disable the original for testing.");
+            SKSE::log::error("Keepsakes.esp is active. Disable it to use Item Lock.");
             return;
         }
         if (auto* manager = RE::BSInputDeviceManager::GetSingleton()) manager->AddEventSink(&input);
@@ -385,7 +385,7 @@ void Message(SKSE::MessagingInterface::Message* message) {
         AdvanceHook<RE::BarterMenu>::Install();
         AdvanceHook<RE::ContainerMenu>::Install();
         if (GetMenuFrameworkModule()) {
-            SKSEMenuFramework::SetSection("Keepsakes");
+            SKSEMenuFramework::SetSection("Item Lock");
             SKSEMenuFramework::AddSectionItem("Settings", RenderSettings);
             SKSE::log::info("SKSE Menu Framework settings registered");
         } else SKSE::log::error("SKSE Menu Framework not loaded; INI settings remain available");
@@ -395,16 +395,16 @@ void Message(SKSE::MessagingInterface::Message* message) {
 
 SKSEPluginVersion = [] {
     SKSE::PluginVersionData version;
-    version.PluginVersion({0, 1, 0, 0});
+    version.PluginVersion({ITEMLOCK_VERSION_MAJOR, ITEMLOCK_VERSION_MINOR, ITEMLOCK_VERSION_PATCH, 0});
     version.PluginName("KeepsakesNG"sv);
-    version.AuthorName("Keepsakes rewrite"sv);
+    version.AuthorName("Ank164"sv);
     version.UsesAddressLibrary();
     version.UsesUpdatedStructs();
     return version;
 }();
 SKSE_EXPORT bool SKSEPlugin_Query(const SKSE::QueryInterface* skse, SKSE::PluginInfo* info) {
     info->infoVersion = SKSE::PluginInfo::kVersion;
-    info->name = "KeepsakesNG"; info->version = 1;
+    info->name = "KeepsakesNG"; info->version = SKSEPlugin_Version.pluginVersion;
     return !skse->IsEditor() && skse->RuntimeVersion() >= REL::Version{1,6,629,0};
 }
 SKSEPluginLoad(const SKSE::LoadInterface* skse) {
@@ -422,6 +422,6 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse) {
     serialization->SetSaveCallback(KS::Save);
     serialization->SetLoadCallback(KS::Load);
     serialization->SetRevertCallback(KS::Revert);
-    SKSE::log::info("KeepsakesNG 0.1.0 loaded on {}", skse->RuntimeVersion().string());
+    SKSE::log::info("Item Lock " ITEMLOCK_VERSION_STRING " loaded on {}", skse->RuntimeVersion().string());
     return SKSE::GetMessagingInterface()->RegisterListener(KS::Message);
 }
