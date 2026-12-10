@@ -8,7 +8,7 @@ std::mutex stateMutex;
 std::set<Key> locks;
 std::atomic<int> hotkey{37}; // K, DirectInput scan code
 std::atomic<bool> protectDrop{true}, protectSale{true}, protectStore{true}, showIcons{true};
-constexpr auto configPath = L"Data\\SKSE\\Plugins\\KeepsakesNG.ini";
+constexpr auto configPath = L"Data\\SKSE\\Plugins\\ItemLock.ini";
 constexpr std::uint32_t serialID = 0x4B534E47, recordID = 0x4C4F434B;
 
 void SaveConfig() {
@@ -19,13 +19,17 @@ void SaveConfig() {
     write(L"ToggleKey", hotkey); write(L"ProtectDrop", protectDrop);
     write(L"ProtectSale", protectSale); write(L"ProtectStore", protectStore);
     write(L"ShowIcons", showIcons);
+    write(L"ConfigVersion", 1);
 }
 void LoadConfig() {
-    hotkey = std::clamp<int>(GetPrivateProfileIntW(L"Settings", L"ToggleKey", 37, configPath), 1, 255);
-    protectDrop = GetPrivateProfileIntW(L"Settings", L"ProtectDrop", 1, configPath) != 0;
-    protectSale = GetPrivateProfileIntW(L"Settings", L"ProtectSale", 1, configPath) != 0;
-    protectStore = GetPrivateProfileIntW(L"Settings", L"ProtectStore", 1, configPath) != 0;
-    showIcons = GetPrivateProfileIntW(L"Settings", L"ShowIcons", 1, configPath) != 0;
+    const bool firstLoad = GetPrivateProfileIntW(L"Settings", L"ConfigVersion", 0, configPath) == 0;
+    const auto* readPath = configPath;
+    hotkey = std::clamp<int>(GetPrivateProfileIntW(L"Settings", L"ToggleKey", 37, readPath), 1, 255);
+    protectDrop = GetPrivateProfileIntW(L"Settings", L"ProtectDrop", 1, readPath) != 0;
+    protectSale = GetPrivateProfileIntW(L"Settings", L"ProtectSale", 1, readPath) != 0;
+    protectStore = GetPrivateProfileIntW(L"Settings", L"ProtectStore", 1, readPath) != 0;
+    showIcons = GetPrivateProfileIntW(L"Settings", L"ShowIcons", 1, readPath) != 0;
+    if (firstLoad) SaveConfig();
 }
 std::optional<Key> GetKey(RE::TESBoundObject* base, RE::ExtraDataList* extra) {
     if (!base || !extra) return {};
@@ -121,7 +125,7 @@ void RefreshMenus(std::optional<Key> newlyLocked = {}) {
                 if (GetKey(entry->object, extra) == newlyLocked) contains = true;
             if (contains && item->data.GetCount() > 1) {
                 { std::scoped_lock guard(stateMutex); locks.erase(*newlyLocked); }
-                SKSE::log::error("Menu merged locked instance {:08X}:{:04X} with other copies; lock cancelled", newlyLocked->base, newlyLocked->unique);
+                spdlog::error("Menu merged locked instance {:08X}:{:04X} with other copies; lock cancelled", newlyLocked->base, newlyLocked->unique);
                 Notify("Item Lock: this menu merged the copies; lock cancelled.");
                 break;
             }
@@ -187,7 +191,7 @@ void Toggle(Selection selection) {
     auto key = GetKey(base, extra);
     if (!key) return;
     { std::scoped_lock guard(stateMutex); locks.insert(*key); }
-    SKSE::log::info("Locked instance {:08X}:{:08X}:{:04X}, extra count {}", key->base, key->owner, key->unique, extra->GetCount());
+    spdlog::info("Locked instance {:08X}:{:08X}:{:04X}, extra count {}", key->base, key->owner, key->unique, extra->GetCount());
     changes->changed = true;
     player->AddChange(RE::TESObjectREFR::ChangeFlags::kInventory);
     Notify("Item Lock: one item locked.");
@@ -247,11 +251,11 @@ struct DelegateHook {
 // No inventorymenu.swf replacement: Vel'dun UI keeps ownership of its layout.
 void DrawLock(RE::GFxValue& row, bool locked) {
     RE::GFxValue icon;
-    if (!row.GetMember("keepsakesLock_mc", &icon) || !icon.IsDisplayObject()) {
+    if (!row.GetMember("itemLock_mc", &icon) || !icon.IsDisplayObject()) {
         if (!locked) return;
         RE::GFxValue depth;
         if (!row.Invoke("getNextHighestDepth", &depth) || !depth.IsNumber()) return;
-        std::array<RE::GFxValue, 2> args{RE::GFxValue("keepsakesLock_mc"), depth};
+        std::array<RE::GFxValue, 2> args{RE::GFxValue("itemLock_mc"), depth};
         if (!row.Invoke("createEmptyMovieClip", &icon, args) || !icon.IsDisplayObject()) return;
         auto call = [&](const char* name, std::initializer_list<RE::GFxValue> values) {
             icon.Invoke(name, nullptr, values.begin(), static_cast<RE::UPInt>(values.size()));
@@ -327,7 +331,7 @@ void Save(SKSE::SerializationInterface* ser) {
     if (!ser->OpenRecord(recordID, 1)) return;
     auto bytes = EncodeLocks(snapshot);
     if (!ser->WriteRecordData(bytes.data(), static_cast<std::uint32_t>(bytes.size())))
-        SKSE::log::error("Failed writing lock record");
+        spdlog::error("Failed writing lock record");
 }
 void Revert(SKSE::SerializationInterface*) { std::scoped_lock guard(stateMutex); locks.clear(); }
 void Load(SKSE::SerializationInterface* ser) {
@@ -336,7 +340,7 @@ void Load(SKSE::SerializationInterface* ser) {
     while (ser->GetNextRecordInfo(type, version, length)) {
         if (type != recordID || version != 1) continue;
         if (length < 4 || length > 4 + 65535 * 10) {
-            SKSE::log::error("Rejected malformed lock record"); continue;
+            spdlog::error("Rejected malformed lock record"); continue;
         }
         std::vector<std::uint8_t> bytes(length);
         if (ser->ReadRecordData(bytes.data(), length) != length) continue;
@@ -346,7 +350,7 @@ void Load(SKSE::SerializationInterface* ser) {
             return {};
         });
         if (chunk) loaded.insert(chunk->begin(), chunk->end());
-        else SKSE::log::error("Rejected malformed lock record");
+        else spdlog::error("Rejected malformed lock record");
     }
     { std::scoped_lock guard(stateMutex); locks = std::move(loaded); }
 }
@@ -375,10 +379,6 @@ void __stdcall RenderSettings() {
 void Message(SKSE::MessagingInterface::Message* message) {
     if (!message) return;
     if (message->type == SKSE::MessagingInterface::kDataLoaded) {
-        if (RE::TESDataHandler::GetSingleton()->LookupLoadedModByName("Keepsakes.esp")) {
-            SKSE::log::error("Keepsakes.esp is active. Disable it to use Item Lock.");
-            return;
-        }
         if (auto* manager = RE::BSInputDeviceManager::GetSingleton()) manager->AddEventSink(&input);
         DelegateHook::Install();
         AdvanceHook<RE::InventoryMenu>::Install();
@@ -387,8 +387,8 @@ void Message(SKSE::MessagingInterface::Message* message) {
         if (GetMenuFrameworkModule()) {
             SKSEMenuFramework::SetSection("Item Lock");
             SKSEMenuFramework::AddSectionItem("Settings", RenderSettings);
-            SKSE::log::info("SKSE Menu Framework settings registered");
-        } else SKSE::log::error("SKSE Menu Framework not loaded; INI settings remain available");
+            spdlog::info("SKSE Menu Framework settings registered");
+        } else spdlog::error("SKSE Menu Framework not loaded; INI settings remain available");
     }
 }
 }
@@ -396,7 +396,7 @@ void Message(SKSE::MessagingInterface::Message* message) {
 SKSEPluginVersion = [] {
     SKSE::PluginVersionData version;
     version.PluginVersion({ITEMLOCK_VERSION_MAJOR, ITEMLOCK_VERSION_MINOR, ITEMLOCK_VERSION_PATCH, 0});
-    version.PluginName("KeepsakesNG"sv);
+    version.PluginName("ItemLock"sv);
     version.AuthorName("Ank164"sv);
     version.UsesAddressLibrary();
     version.UsesUpdatedStructs();
@@ -404,13 +404,13 @@ SKSEPluginVersion = [] {
 }();
 SKSE_EXPORT bool SKSEPlugin_Query(const SKSE::QueryInterface* skse, SKSE::PluginInfo* info) {
     info->infoVersion = SKSE::PluginInfo::kVersion;
-    info->name = "KeepsakesNG"; info->version = SKSEPlugin_Version.pluginVersion;
+    info->name = "ItemLock"; info->version = SKSEPlugin_Version.pluginVersion;
     return !skse->IsEditor() && skse->RuntimeVersion() >= REL::Version{1,6,629,0};
 }
 SKSEPluginLoad(const SKSE::LoadInterface* skse) {
     if (auto path = SKSE::log::log_directory()) {
-        *path /= "KeepsakesNG.log";
-        auto logger = std::make_shared<spdlog::logger>("KeepsakesNG", std::make_shared<spdlog::sinks::basic_file_sink_mt>(path->string(), true));
+        *path /= "ItemLock.log";
+        auto logger = std::make_shared<spdlog::logger>("ItemLock", std::make_shared<spdlog::sinks::basic_file_sink_mt>(path->string(), true));
         logger->flush_on(spdlog::level::info); spdlog::set_default_logger(logger);
     }
     if (skse->IsEditor() || skse->RuntimeVersion() < REL::Version{1,6,629,0}) return false;
@@ -422,6 +422,6 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse) {
     serialization->SetSaveCallback(KS::Save);
     serialization->SetLoadCallback(KS::Load);
     serialization->SetRevertCallback(KS::Revert);
-    SKSE::log::info("Item Lock " ITEMLOCK_VERSION_STRING " loaded on {}", skse->RuntimeVersion().string());
+    spdlog::info("Item Lock " ITEMLOCK_VERSION_STRING " loaded on {}", skse->RuntimeVersion().string());
     return SKSE::GetMessagingInterface()->RegisterListener(KS::Message);
 }

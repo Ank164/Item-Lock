@@ -22,16 +22,14 @@ Protect the items you want to keep. Select an inventory item and press [b]K[/b] 
 [/list]
 
 [b]Installation and use[/b]
-Install Item-Lock-0.1.1.zip with MO2 or Vortex and enable it. Select an item in the inventory and press [b]K[/b] to toggle its lock. Open [b]Item Lock / Settings[/b] in SKSE Menu Framework to change the key, protection options or icon visibility.
+Install Item-Lock-0.1.2.zip with MO2 or Vortex and enable it. Select an item in the inventory and press [b]K[/b] to toggle its lock. Open [b]Item Lock / Settings[/b] in SKSE Menu Framework to change the key, protection options or icon visibility.
 
-The original Keepsakes mod is not required. Disable it before using Item Lock. Item Lock remains inactive if Keepsakes.esp is loaded.
-
-When upgrading, replace the existing DLL rather than loading two copies. Existing locks and settings remain compatible. The DLL and INI retain the filenames KeepsakesNG.dll and KeepsakesNG.ini.
+When upgrading, remove the previous version before installing this release. Existing saved item locks remain compatible. The installed files are ItemLock.dll and ItemLock.ini.
 
 [b]Compatibility[/b]
 Gold, potions and ingredients cannot be locked. Protection applies to the standard inventory, barter and container menus. Crafting, scripted removals, automatic sale/deposit systems, QuickLoot and disarm effects are not intercepted. If a menu merges a protected copy into a multi-item row, the new lock is cancelled instead of protecting every copy. Moving an item with protection disabled may change its identity.
 
-Locks are stored in the character's SKSE co-save. Keep the matching .skse file when copying or backing up saves. Locks and MCM settings from the original Keepsakes mod are not imported.
+Locks are stored in the character's SKSE co-save. Keep the matching .skse file when copying or backing up saves.
 
 [b]Credits[/b]
 Inspired by [url=https://www.nexusmods.com/skyrim/mods/67831]Keepsakes by Mattiewagg[/url] and the [url=https://www.nexusmods.com/skyrimspecialedition/mods/17824]SSE port by Duckzilla[/url]. No original Keepsakes files are included.
@@ -40,7 +38,7 @@ Built with CommonLibSSE-NG and the SKSE Menu Framework API. See the included thi
 
 [b]Source and license[/b]
 [url=https://github.com/Ank164/Item-Lock]GitHub source repository[/url]
-[url=https://github.com/Ank164/Item-Lock/releases/tag/v0.1.1]Release downloads and corresponding source[/url]
+[url=https://github.com/Ank164/Item-Lock/releases/tag/v0.1.2]Release downloads and corresponding source[/url]
 GNU GPL version 3.
 
 [b]AI disclosure[/b]
