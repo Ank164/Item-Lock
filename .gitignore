@@ -1,0 +1,16 @@
+/build*/
+/dist/
+/package/
+/artifacts/
+/.vs/
+/CMakeUserPresets.json
+/extern/*.as
+/extern/smf-tree.json
+*.dll
+*.pdb
+*.exe
+*.obj
+*.lib
+*.exp
+*.zip
+*.log

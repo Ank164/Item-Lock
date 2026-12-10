@@ -1,0 +1,6 @@
+{
+  "name": "item-lock",
+  "version-string": "0.1.0",
+  "builtin-baseline": "b61d33065508ba0d5e393206abb3cb2366299699",
+  "dependencies": ["directxtk", "rapidcsv", "spdlog"]
+}
